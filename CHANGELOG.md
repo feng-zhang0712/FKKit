@@ -4,6 +4,20 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [0.80.2] - 2026-12-23
+
+### Fixed (FKUIKit — Player)
+
+- **`FKAVPlayerEngine`**: track render-layer ownership with a new `ownsPlayerLayer` flag so an engine-created `AVPlayerLayer` (`.containerView` target) is distinguished from a host-supplied layer (`.playerLayer` target); only layers the engine created are detached on rebind/teardown.
+- **`FKAVPlayerEngine.bind`**: reset the ownership flag when rebinding a render target and only remove the previous layer when it was engine-owned, so host layers are not detached during rebinds (e.g. after fullscreen).
+- **`FKAVPlayerEngine.teardown`**: for host-owned layers, stop rendering via `player.player = nil` and keep the layer mounted instead of removing it from its superlayer.
+- **`FKVideoPlayerView`**: add `ensurePlayerLayerMounted()` and call it from `bind(player:)` and `layoutSubviews()` so the host-owned render surface self-heals if a playback engine ever detaches it.
+- Fixes audio-only / black video when the same `FKVideoPlayerView` instance is reused to play a new item.
+
+### Changed (CocoaPods)
+
+- Root **`*.podspec`**: **`s.version`** set to **0.80.2** (Git tag **`0.80.2`**).
+
 ## [0.80.1] - 2026-09-24
 
 ### Fixed (FKUIKit — Refresh)
@@ -3087,7 +3101,8 @@ Scenarios and **`resolved(from:)`** already populate **`actions`**; integrators 
 - Mark `FKBar.Item.FKButtonSpec.apply(to:)` as `@MainActor`.
 - Make `FKPopover.PresentationDismissReason` conform to `Sendable`.
 
-[Unreleased]: https://github.com/feng-zhang0712/FKKit/compare/0.80.1...HEAD
+[Unreleased]: https://github.com/feng-zhang0712/FKKit/compare/0.80.2...HEAD
+[0.80.2]: https://github.com/feng-zhang0712/FKKit/compare/0.80.1...0.80.2
 [0.80.1]: https://github.com/feng-zhang0712/FKKit/compare/0.80.0...0.80.1
 [0.80.0]: https://github.com/feng-zhang0712/FKKit/compare/0.79.0...0.80.0
 [0.79.0]: https://github.com/feng-zhang0712/FKKit/compare/0.78.3...0.79.0
