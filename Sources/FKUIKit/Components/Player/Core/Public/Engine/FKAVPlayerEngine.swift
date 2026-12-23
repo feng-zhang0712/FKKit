@@ -65,6 +65,10 @@ public final class FKAVPlayerEngine: FKMediaPlayerEngine {
   public weak var drmPlugin: FKMediaDRMPlugin?
   private var player: AVPlayer?
   private var playerLayer: AVPlayerLayer?
+  /// Whether `playerLayer` was created and inserted by this engine (`.containerView` target).
+  /// Host-supplied layers (`.playerLayer` target) are owned by the caller and must never be detached here,
+  /// otherwise reusing the same view for a new item leaves the video surface unmounted (audio-only/black).
+  private var ownsPlayerLayer = false
   private var playerKVO = FKMediaPlayerKVO()
   private var itemKVO = FKMediaPlayerKVO()
   private var timeObserver: Any?
@@ -102,13 +106,15 @@ public final class FKAVPlayerEngine: FKMediaPlayerEngine {
     }()
 
     // Do not detach a host-owned layer when rebinding the same instance (e.g. after fullscreen).
-    if let existingLayer = playerLayer,
+    if ownsPlayerLayer,
+       let existingLayer = playerLayer,
        existingLayer !== targetLayer,
        existingLayer.superlayer != nil
     {
       existingLayer.removeFromSuperlayer()
     }
     playerLayer = nil
+    ownsPlayerLayer = false
     attachRenderTarget(target, player: player)
   }
 
@@ -207,8 +213,16 @@ public final class FKAVPlayerEngine: FKMediaPlayerEngine {
 
   public func teardown() {
     teardownPlayerOnly()
-    playerLayer?.removeFromSuperlayer()
+    if ownsPlayerLayer {
+      // This layer was created by the engine for a container-view target; clean it up.
+      playerLayer?.removeFromSuperlayer()
+    } else {
+      // Host-owned layer (e.g. `FKVideoPlayerView.playerLayer`): stop rendering but keep it mounted,
+      // so the same view can render the next item without a black screen.
+      playerLayer?.player = nil
+    }
     playerLayer = nil
+    ownsPlayerLayer = false
     state = .idle
     formatDescriptor = nil
   }
@@ -263,12 +277,15 @@ public final class FKAVPlayerEngine: FKMediaPlayerEngine {
     case let .playerLayer(layer):
       layer.player = player
       playerLayer = layer
+      // The layer belongs to the host (typically `FKVideoPlayerView`); never detach it on teardown.
+      ownsPlayerLayer = false
     case let .containerView(view):
       let layer = AVPlayerLayer(player: player)
       layer.frame = view.bounds
       layer.videoGravity = .resizeAspect
       view.layer.insertSublayer(layer, at: 0)
       playerLayer = layer
+      ownsPlayerLayer = true
     case .none:
       break
     }

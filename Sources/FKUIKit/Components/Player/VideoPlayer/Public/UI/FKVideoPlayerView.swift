@@ -66,6 +66,7 @@ public final class FKVideoPlayerView: UIView {
 
   public override func layoutSubviews() {
     super.layoutSubviews()
+    ensurePlayerLayerMounted()
     playerLayer.frame = bounds
     posterImageView?.frame = bounds
     subtitleView?.frame = bounds
@@ -102,6 +103,14 @@ public final class FKVideoPlayerView: UIView {
   var isControlBarVisible: Bool {
     guard let control = controlView else { return false }
     return control.superview != nil && control.alpha > 0.5
+  }
+
+  /// Guarantees the host-owned render layer stays mounted in this view's layer tree.
+  /// Reusing the player for a new item previously left `playerLayer` detached (audio-only/black video);
+  /// this self-heal keeps the surface attached no matter what a playback engine does on teardown.
+  private func ensurePlayerLayerMounted() {
+    guard playerLayer.superlayer !== layer else { return }
+    layer.insertSublayer(playerLayer, at: 0)
   }
 
   // MARK: - Public
@@ -159,6 +168,7 @@ public final class FKVideoPlayerView: UIView {
 
   public func bind(player: FKVideoPlayer) {
     self.player = player
+    ensurePlayerLayerMounted()
     apply(uiConfiguration: player.configuration.ui)
     controlView?.bind(player: player)
     gestureController.detach()
